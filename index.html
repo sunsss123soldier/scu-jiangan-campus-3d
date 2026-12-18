@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>四川大学 · 江安校区 | 数字校园三维漫游</title>
+  <meta name="description" content="四川大学江安校区程序化三维校园，支持自由漫游、观景点飞行、晨昏四时与建筑导览。" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8' fill='%23a63d2b'/%3E%3Ctext x='32' y='45' font-size='38' text-anchor='middle' fill='%23f6efe0' font-family='KaiTi,serif'%3E川%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body>
+  <div id="stage" class="stage"></div>
+  <div class="grain" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"></div>
+  <div id="labels" class="labels" aria-live="polite"></div>
+
+  <header class="top">
+    <div class="brand">
+      <div class="seal">川大</div>
+      <div class="brand-text">
+        <h1>四川大学 · 江安校区</h1>
+        <p>SICHUAN UNIVERSITY · JIANG'AN CAMPUS</p>
+      </div>
+    </div>
+    <div class="toolbar" role="toolbar" aria-label="场景工具">
+      <button id="btnGuide" class="tbtn" title="认识江安 · 校园导览（G）">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.2 3.2 17l6.8-3 6.8 3Z"/><path d="M10 2.2v11.8"/></svg>
+        <span>导览</span>
+      </button>
+      <button id="btnTour" class="tbtn" title="自动漫游（空格）">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4.2 15 10l-9 5.8Z"/></svg>
+        <span>漫游</span>
+      </button>
+      <button id="btnTime" class="tbtn" title="光影时段（T）">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.4"/><g class="rays"><path d="M10 1.6v2.3M10 16.1v2.3M1.6 10h2.3M16.1 10h2.3M4.1 4.1l1.6 1.6M14.3 14.3l1.6 1.6M15.9 4.1l-1.6 1.6M5.7 14.3l-1.6 1.6"/></g></svg>
+        <span>时段</span>
+      </button>
+      <button id="btnLabels" class="tbtn is-on" title="校园标注（L）">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18s5.4-5.1 5.4-9A5.4 5.4 0 0 0 4.6 9c0 3.9 5.4 9 5.4 9Z"/><circle cx="10" cy="8.7" r="1.9"/></svg>
+        <span>标注</span>
+      </button>
+      <button id="btnPhoto" class="tbtn" title="纯净摄影模式（H）">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6.6h3.1l1.3-2h5.2l1.3 2H17v9.2H3Z"/><circle cx="10" cy="11" r="3"/></svg>
+        <span>摄影</span>
+      </button>
+      <button id="btnHelp" class="tbtn tbtn-icon" title="操作指南">?</button>
+    </div>
+  </header>
+
+  <div id="timePanel" class="panel time-panel hidden" role="dialog" aria-label="光影时段">
+    <div class="panel-head">
+      <span>光影时段</span>
+      <button id="timeClose" class="xbtn" aria-label="关闭">×</button>
+    </div>
+    <div id="timePresets" class="presets"></div>
+    <div class="time-now">
+      <b id="timeNow">15:33</b>
+      <span id="timeDesc">晴日 · 湖光潋滟</span>
+    </div>
+    <input id="timeSlider" type="range" min="4.5" max="23.5" step="0.02" value="15.55" aria-label="时间" />
+    <div class="time-scale"><span>日出</span><span>正午</span><span>日落</span><span>深夜</span></div>
+    <button id="timeLapse" class="lapse-btn" type="button" title="让时间自动流逝，约一分钟看完一昼夜">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4.2 15 10l-9 5.8Z"/></svg>
+      <b>时光流转</b><i>自动推进晨昏</i>
+    </button>
+  </div>
+
+  <aside id="info" class="info-card hidden" aria-live="polite">
+    <button id="infoClose" class="xbtn" aria-label="关闭介绍">×</button>
+    <div class="info-kicker" id="infoKicker">CAMPUS LANDMARK</div>
+    <h2 id="infoTitle"></h2>
+    <p class="info-sub" id="infoSub"></p>
+    <div class="info-tags" id="infoTags"></div>
+    <div class="info-rule"></div>
+    <p class="info-text" id="infoText"></p>
+    <div class="info-foot" id="infoFoot"></div>
+  </aside>
+
+  <div id="caption" class="caption hidden" role="status">
+    <div class="cap-kicker"><span id="capIdx">01 / 11</span><em>自动漫游 · AUTO TOUR</em></div>
+    <h3 id="capTitle"></h3>
+    <p id="capLine"></p>
+    <div class="cap-foot">
+      <div class="dots" id="capDots"></div>
+      <div class="cap-btns">
+        <button id="capPause">暂停</button>
+        <button id="capNext">下一站</button>
+        <button id="capStop">退出</button>
+      </div>
+    </div>
+  </div>
+
+  <nav id="dock" class="dock" aria-label="观景点">
+    <div id="dockInner" class="dock-inner"></div>
+  </nav>
+
+  <div id="mapWrap" class="map-wrap">
+    <div class="map-head"><span>江安校区 · 平面导览</span><em>CLICK TO FLY</em></div>
+    <canvas id="minimap" width="460" height="358"></canvas>
+    <div class="map-foot"><span id="mapCoord">103.998° E · 30.560° N</span><span id="mapScale">500 m</span></div>
+  </div>
+
+  <div id="tip" class="tip hidden"></div>
+  <div id="toast" class="toast hidden"></div>
+  <div class="hintbar" id="hintbar">拖拽旋转 · 滚轮缩放 · 单击建筑了解 · 双击聚焦 · <b>空格</b> 自动漫游</div>
+  <div class="attrib">模型基于 © OpenStreetMap contributors（ODbL）数据程序化重建 · 部分地标依据公开影像与竣工资料再创作 · 非测绘级模型</div>
+
+  <div id="welcome" class="welcome hidden" role="dialog" aria-label="欢迎来到江安">
+    <button id="wlClose" class="xbtn" aria-label="关闭">×</button>
+    <div class="wl-kicker">WELCOME · 欢迎来到江安</div>
+    <h3>第一次来江安？</h3>
+    <p>跟着 <b id="wlStops">11</b> 站自动漫游转一圈，或打开导览，30 秒看懂这座以明远湖为心的校园。</p>
+    <div class="wl-btns">
+      <button id="wlTour" class="wl-primary">开始自动漫游</button>
+      <button id="wlGuide">认识江安</button>
+      <button id="wlLater">自由探索</button>
+    </div>
+  </div>
+
+  <div id="help" class="modal hidden" role="dialog" aria-label="操作指南">
+    <div class="modal-card">
+      <button id="helpClose" class="xbtn" aria-label="关闭">×</button>
+      <div class="modal-kicker">GUIDE</div>
+      <h2>漫游指南</h2>
+      <p class="modal-sub">四川大学江安校区 · 交互式三维场景</p>
+      <div class="modal-cols">
+        <ul id="helpList" class="shortcuts"></ul>
+        <div class="credits">
+          <h4>关于本场景</h4>
+          <p>校园建筑、道路、水系与绿化依据 OpenStreetMap 开放数据（ODbL 协议）程序化重建；图书馆、第一教学楼、水上报告厅、明远楼、多学科交叉研究创新大楼、长桥、东校门等地标依据校方公开影像、竣工环保验收资料与地图影像再创作。场景用于展示与漫游，不构成测绘成果。</p>
+          <p class="credit-line">建筑：程序化生成 · 材质：Canvas 手绘<br/>渲染：three.js · WebGL2 · 校园动态：行人 / 巴士 / 飞鸟 / 喷泉</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="guide" class="modal hidden" role="dialog" aria-label="认识江安">
+    <div class="modal-card guide-card">
+      <button id="guideClose" class="xbtn" aria-label="关闭">×</button>
+      <div class="modal-kicker">WELCOME TO JIANG'AN</div>
+      <h2>认识江安</h2>
+      <p class="modal-sub">给第一次来到四川大学江安校区的你</p>
+      <p class="guide-lead">江安校区位于成都双流，因明远湖而生：湖在校园中央，图书馆临水而立，第一教学楼与实验楼沿湖岸展开，一条环形大道把教学区、生活区与运动场串成一圈。</p>
+      <div class="guide-stats" id="guideStats">
+        <div><b>约 2100 亩</b><span>校园占地</span></div>
+        <div><b id="gsBuildings">130+</b><span>建筑体量</span></div>
+        <div><b id="gsViews">12</b><span>观景点</span></div>
+        <div><b id="gsStops">11</b><span>漫游站</span></div>
+      </div>
+      <h4 class="guide-h">30 秒看懂江安</h4>
+      <ol class="guide-points">
+        <li><b>一湖为心</b><span>明远湖铺展在校园中部，长桥双幅跨过南湾，把西园生活区与图书馆、第一教学楼连在一起。</span></li>
+        <li><b>一条中轴</b><span>南门 → 明远广场 → 明远楼（行政楼）沿南北依次展开，是校园最庄重的一笔。</span></li>
+        <li><b>西边烟火</b><span>西园宿舍、食堂与青春广场是校园的会客厅，傍晚最热闹；不高山藏在西侧林荫里。</span></li>
+        <li><b>东侧学研</b><span>第一实验楼、综合楼与多学科交叉创新大楼分布在校区两翼，体育馆与第一运动场在东南角。</span></li>
+      </ol>
+      <h4 class="guide-h">点击地标 · 飞近了解</h4>
+      <div id="guideGrid" class="guide-grid"></div>
+      <p class="guide-tip">小提示：悬停看建筑名，单击看介绍，双击飞近；按空格跟随自动漫游。景点里还藏着触发事件——飞鸟惊起、喷泉增高、广场快闪、跑道冲刺，等你亲自发现。</p>
+    </div>
+  </div>
+
+  <div id="loader" class="loader">
+    <div class="loader-inner">
+      <div class="loader-seal">川</div>
+      <h1>四川大学 · 江安校区</h1>
+      <p class="loader-sub">SICHUAN UNIVERSITY · JIANG'AN CAMPUS</p>
+      <p class="loader-note" id="loaderText">载入地理数据…</p>
+      <div class="bar"><i id="loaderBar"></i></div>
+      <p class="loader-credit">依据 OpenStreetMap 开放数据程序化重建</p>
+    </div>
+  </div>
+
+  <div id="photoMark" class="photo-mark" aria-hidden="true">四川大学 · 江安校区<span>JIANG'AN CAMPUS · SICHUAN UNIVERSITY</span></div>
+  <div id="fatal" class="fatal hidden"></div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
